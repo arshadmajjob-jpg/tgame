@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: table-champions
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NEXT_TELEMETRY_DISABLED
+        value: "1"
+      # Render prompts for this once. Never put the real Neon password in Git.
+      - key: DATABASE_URL
+        sync: false

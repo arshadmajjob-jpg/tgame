@@ -1,0 +1,33 @@
+# Full-stack Next.js production image for Render, Railway, Fly.io or a VPS.
+FROM node:22-alpine AS builder
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install --no-audit --no-fund
+
+COPY . .
+ENV NEXT_TELEMETRY_DISABLED=1
+# Next.js evaluates API modules during the build. This non-routable value lets
+# that step finish without a database; it is NOT copied into the runtime image.
+ENV DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build"
+RUN npm run build
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+ENV NODE_ENV=production
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV HOSTNAME=0.0.0.0
+ENV PORT=3000
+
+COPY --from=builder /app/package.json ./package.json
+COPY --from=builder /app/next.config.ts ./next.config.ts
+COPY --from=builder /app/node_modules ./node_modules
+COPY --from=builder /app/.next ./.next
+COPY --from=builder /app/public ./public
+
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
+  CMD wget -qO- "http://127.0.0.1:${PORT}/api/health" >/dev/null 2>&1 || exit 1
+
+CMD ["npm", "start"]
